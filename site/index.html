@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новости и лаунчер</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1626;--panel:#16223a;--line:#26365a;--text:#e9eef8;--muted:#92a3c0;--accent:#ffb23e;--ink:#1a1204;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Golos Text",system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{font-family:Unbounded,"Golos Text",sans-serif;font-weight:700;line-height:1.2;margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{display:flex;align-items:center;gap:28px;padding:14px max(20px,calc((100% - 1040px)/2));border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+.brand{font:700 18px Unbounded,sans-serif;margin-right:auto}
+.top nav{display:flex;gap:22px;color:var(--muted)}
+.top nav a:hover,.top nav a.on{color:var(--text)}
+#acct{display:flex;align-items:center;gap:10px}
+.who{color:var(--muted)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:0;padding:9px 16px}
+.btn{background:var(--accent);color:var(--ink);font-weight:700}
+.btn:hover{filter:brightness(1.08)}
+.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.link{background:none;color:var(--muted);padding:6px;text-decoration:underline}
+main{max-width:1040px;margin:0 auto;padding:28px 20px 80px}
+.feat{display:flex;align-items:flex-end;min-height:380px;border-radius:14px;padding:32px;background:linear-gradient(135deg,#243a68,#3b2a5c) center/cover;position:relative;overflow:hidden}
+.feat::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(10,16,30,.92) 5%,rgba(10,16,30,.15) 70%)}
+.feat>div{position:relative;max-width:640px}
+.feat h1{font-size:clamp(24px,4vw,38px);margin:8px 0 12px}
+.feat p{margin:0;color:#cdd7ea}
+.tag{display:inline-block;color:var(--accent);font-weight:500;font-size:14px;border-left:3px solid var(--accent);padding-left:8px}
+.feed{margin-top:28px;display:grid;gap:14px}
+.row{display:grid;grid-template-columns:230px 1fr;gap:20px;background:var(--panel);border-radius:12px;padding:12px}
+.row:hover{background:#1b2a47}
+.row img,.ph{width:100%;height:130px;object-fit:cover;border-radius:8px;background:linear-gradient(135deg,#243a68,#3b2a5c)}
+.row h3{font-size:18px;margin:4px 0 6px}
+.row p{margin:6px 0 0;color:var(--muted)}
+.meta{display:flex;gap:14px;font-size:14px;color:var(--muted)}
+article{max-width:720px;margin:0 auto}
+article .hero{width:100%;max-height:380px;object-fit:cover;border-radius:12px;margin-bottom:22px}
+article h1{font-size:clamp(26px,4vw,36px);margin:10px 0}
+article p{margin:0 0 1em}
+.panel{max-width:640px;margin:20px auto;background:var(--panel);border-radius:14px;padding:32px}
+.panel h1{font-size:28px;margin-bottom:12px}
+.panel ol{padding-left:20px;color:var(--muted)}
+.muted{color:var(--muted)}.err{color:var(--bad);min-height:1.5em;margin:0}
+.empty{text-align:center;color:var(--muted);padding:60px 0}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:28px;width:min(380px,92vw)}
+dialog::backdrop{background:rgba(5,9,18,.7)}
+form{display:grid;gap:12px}
+input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+@media(max-width:640px){.row{grid-template-columns:1fr}.feat{min-height:300px;padding:22px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/" id="brand"></a>
+  <nav><a href="#/" data-r="/">Новости</a><a href="#/download" data-r="/download">Скачать лаунчер</a></nav>
+  <div id="acct"></div>
+</header>
+<main id="view"></main>
+
+<dialog id="auth">
+  <form id="af">
+    <h2 id="at"></h2>
+    <input id="al" placeholder="Логин (латиница, цифры)" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+">
+    <input id="ap" type="password" placeholder="Пароль, от 6 символов" required minlength="6" maxlength="128">
+    <p class="err" id="ae" role="alert"></p>
+    <button class="btn" id="as"></button>
+    <button type="button" class="link" id="swap"></button>
+    <button type="button" class="link" id="cl">Закрыть</button>
+  </form>
+</dialog>
+
+<script>
+const SITE_NAME = "Bunker";
+const $ = s => document.querySelector(s);
+const view = $("#view");
+let me = null, registerMode = false;
+
+document.title = SITE_NAME;
+$("#brand").textContent = SITE_NAME;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const date = s => new Date(s).toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"});
+const snip = (s, n) => s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
+const size = b => b > 1048576 ? (b / 1048576).toFixed(1) + " МБ" : Math.ceil(b / 1024) + " КБ";
+
+async function api(path, opts = {}) {
+  const h = {};
+  const t = localStorage.getItem("token");
+  if (t) h.Authorization = "Bearer " + t;
+  if (opts.json) { h["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
+  const r = await fetch("/api" + path, {method: opts.method || "GET", headers: h, body: opts.body});
+  if (!r.ok) {
+    let d; try { d = (await r.json()).detail; } catch {}
+    if (Array.isArray(d)) d = d.map(x => x.msg).join("; ");
+    const e = new Error(d || "Ошибка " + r.status); e.status = r.status; throw e;
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+/* ───── аккаунт ───── */
+async function loadMe() {
+  me = null;
+  if (localStorage.getItem("token")) {
+    try { me = await api("/me"); } catch { localStorage.removeItem("token"); }
+  }
+  $("#acct").innerHTML = me
+    ? `<span class="who">${esc(me.login)}</span><button class="ghost" id="out">Выйти</button>`
+    : `<button class="ghost" id="in">Войти</button><button class="btn" id="reg">Регистрация</button>`;
+  if (me) $("#out").onclick = () => { localStorage.removeItem("token"); loadMe().then(route); };
+  else { $("#in").onclick = () => openAuth(false); $("#reg").onclick = () => openAuth(true); }
+}
+
+function openAuth(reg) {
+  registerMode = reg;
+  $("#at").textContent = reg ? "Создать аккаунт" : "Вход";
+  $("#as").textContent = reg ? "Зарегистрироваться" : "Войти";
+  $("#swap").textContent = reg ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться";
+  $("#ae").textContent = "";
+  if (!$("#auth").open) $("#auth").showModal();
+}
+$("#swap").onclick = () => openAuth(!registerMode);
+$("#cl").onclick = () => $("#auth").close();
+$("#af").onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    const t = await api(registerMode ? "/auth/register" : "/auth/login",
+      {method: "POST", json: {login: $("#al").value.trim(), password: $("#ap").value}});
+    localStorage.setItem("token", t.access_token);
+    $("#auth").close(); $("#ap").value = "";
+    await loadMe();
+    if (registerMode) location.hash = "#/download"; else route();
+  } catch (e) { $("#ae").textContent = e.message; }
+};
+
+/* ───── страницы ───── */
+const paragraphs = t => t.split(/\n{2,}/).filter(p => p.trim()).map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+
+function row(n) {
+  return `<a class="row" href="#/news/${n.id}">
+    ${n.has_image ? `<img src="/api/news/${n.id}/image" alt="" loading="lazy">` : `<div class="ph"></div>`}
+    <div><div class="meta"><span class="tag">${esc(n.tag)}</span><span>${date(n.created_at)}</span></div>
+    <h3>${esc(n.title)}</h3><p>${esc(snip(n.body, 180))}</p></div></a>`;
+}
+
+async function home() {
+  try {
+    const items = await api("/news?limit=30");
+    if (!items.length) { view.innerHTML = `<p class="empty">Новостей пока нет. Загляните позже.</p>`; return; }
+    const [f, ...rest] = items;
+    view.innerHTML = `<a class="feat" href="#/news/${f.id}" ${f.has_image ? `style="background-image:url(/api/news/${f.id}/image)"` : ""}>
+      <div><span class="tag">${esc(f.tag)}</span><h1>${esc(f.title)}</h1><p>${esc(snip(f.body, 220))}</p></div></a>
+      <div class="feed">${rest.map(row).join("")}</div>`;
+  } catch (e) { view.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+async function article(id) {
+  try {
+    const n = await api("/news/" + encodeURIComponent(id));
+    document.title = n.title + " — " + SITE_NAME;
+    view.innerHTML = `<article>${n.has_image ? `<img class="hero" src="/api/news/${n.id}/image" alt="">` : ""}
+      <div class="meta"><span class="tag">${esc(n.tag)}</span><span>${date(n.created_at)}</span></div>
+      <h1>${esc(n.title)}</h1>${paragraphs(n.body)}<p><a class="link" href="#/">← Все новости</a></p></article>`;
+  } catch (e) { view.innerHTML = `<p class="empty">${esc(e.message)}</p>`; }
+}
+
+async function download() {
+  if (!me) {
+    view.innerHTML = `<section class="panel"><h1>Скачать лаунчер</h1>
+      <p class="muted">Лаунчер доступен после регистрации. Нужны только логин и пароль.</p>
+      <button class="btn" id="go">Создать аккаунт</button></section>`;
+    $("#go").onclick = () => openAuth(true);
+    return;
+  }
+  try {
+    const r = await api("/site/download-info");
+    view.innerHTML = `<section class="panel"><h1>Лаунчер, версия ${esc(r.version)}</h1>
+      <p class="muted">${size(r.size)}${r.notes ? ". " + esc(r.notes) : ""}</p>
+      <button class="btn" id="dl">Скачать</button>
+      <h3 style="margin:28px 0 10px;font-size:16px">Как начать</h3>
+      <ol><li>Запустите скачанный файл (если это ZIP, сначала распакуйте).</li>
+      <li>Войдите в лаунчер тем же логином и паролем: <b>${esc(me.login)}</b>.</li>
+      <li>Нажмите «Скачать и установить».</li></ol>
+      <p class="muted">${me.owns_game ? "К вашему аккаунту привязана игра." : "Игра пока не выдана этому аккаунту: лаунчер установится, а загрузка игры откроется после выдачи доступа."}</p>
+      <p class="err" id="de"></p></section>`;
+    $("#dl").onclick = async () => {
+      try {
+        const t = await api("/site/download-ticket", {method: "POST"});
+        location.href = "/api/site/download?ticket=" + encodeURIComponent(t.ticket);
+      } catch (e) { $("#de").textContent = e.message; }
+    };
+  } catch (e) {
+    view.innerHTML = `<section class="panel"><h1>Скачать лаунчер</h1><p class="muted">${esc(e.status === 404 ? "Файл лаунчера ещё не загружен. Загляните позже." : e.message)}</p></section>`;
+  }
+}
+
+function route() {
+  const h = location.hash.slice(1) || "/";
+  document.title = SITE_NAME;
+  document.querySelectorAll(".top nav a").forEach(a => a.classList.toggle("on", a.dataset.r === h));
+  if (h.startsWith("/news/")) return article(h.split("/")[2]);
+  if (h === "/download") return download();
+  return home();
+}
+addEventListener("hashchange", route);
+loadMe().then(route);
+</script>
+</body>
+</html>
